@@ -88,6 +88,12 @@ func (metaInput *MetaInput) Address() string {
 				port = "80"
 			case urlutil.HTTPS:
 				port = "443"
+			case "":
+				// Requests to a target with no scheme go to https unless the
+				// input was probed, so its errors are port 443's. Counting them
+				// under 80 made "host" and "http://host" share one entry, and a
+				// closed port on either one skipped both.
+				port = "443"
 			default:
 				port = "80"
 			}

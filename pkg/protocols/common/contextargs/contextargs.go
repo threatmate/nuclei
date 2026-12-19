@@ -283,6 +283,9 @@ func GetCopyIfHostOutdated(ctx *Context, url string) *Context {
 	if orig != nil && newURL != nil && orig.Host != newURL.Host {
 		newCtx := ctx.Clone()
 		newCtx.MetaInput.Input = newURL.Host
+		if newURL.Scheme != "" {
+			newCtx.MetaInput.Input = newURL.Scheme + "://" + newURL.Host
+		}
 		return newCtx
 	}
 	return ctx
