@@ -266,11 +266,14 @@ func (e *Engine) executeTemplateOnInput(ctx context.Context, template *templates
 	}
 }
 
-// isUnresponsive reports whether the template can be skipped because the host's
-// web port is dead. Only http errors reach the cache, so they say nothing about
-// the ports other protocols use.
+// isUnresponsive reports whether the template can be skipped because the web
+// port it loads is dead. http and headless templates load the target's URL;
+// templates of other protocols may use any port of the host, so they always run.
 func (e *Engine) isUnresponsive(ctx context.Context, template *templates.Template, target *contextargs.MetaInput) bool {
-	if e.executerOpts.HostErrorsCache == nil || template.Type() != types.HTTPProtocol {
+	if e.executerOpts.HostErrorsCache == nil {
+		return false
+	}
+	if protocol := template.Type(); protocol != types.HTTPProtocol && protocol != types.HeadlessProtocol {
 		return false
 	}
 	input := contextargs.NewWithMetaInput(ctx, target)
