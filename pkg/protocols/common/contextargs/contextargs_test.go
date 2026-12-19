@@ -284,3 +284,17 @@ func TestUseNetworkPortIdempotent(t *testing.T) {
 		require.Equal(t, "example.com:80", ctx.MetaInput.Input)
 	}
 }
+
+func TestGetCopyIfHostOutdatedKeepsScheme(t *testing.T) {
+	ctx := NewWithInput(context.Background(), "http://192.0.2.10:8080")
+
+	for url, want := range map[string]string{
+		"http://192.0.2.10/a":       "192.0.2.10:80",
+		"https://192.0.2.10/a":      "192.0.2.10:443",
+		"http://192.0.2.10:8081/a":  "192.0.2.10:8081",
+		"http://192.0.2.10:8080/a":  "192.0.2.10:8080",
+		"https://192.0.2.10:8443/a": "192.0.2.10:8443",
+	} {
+		require.Equal(t, want, GetCopyIfHostOutdated(ctx, url).MetaInput.Address(), url)
+	}
+}

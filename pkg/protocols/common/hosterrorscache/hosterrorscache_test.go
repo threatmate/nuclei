@@ -183,7 +183,7 @@ func TestCacheMarkFailed(t *testing.T) {
 		{"http://example.com:80", 1},
 		{"example.com:80", 2},
 		// earlier if port is not provided then port was omitted
-		// but from now it defaults to the scheme's port, and to 443 without a scheme
+		// but from now it defaults to 443 without a scheme, and to 80 or 443 for http or https
 		{"example.com:443", 1},
 	}
 

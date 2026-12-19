@@ -148,7 +148,7 @@ func (e *Engine) executeTemplateWithTargets(ctx context.Context, template *templ
 		currentInfo.Unlock()
 
 		// Skip if the host has had errors
-		if e.executerOpts.HostErrorsCache != nil && e.executerOpts.HostErrorsCache.Check(e.executerOpts.ProtocolType.String(), contextargs.NewWithMetaInput(ctx, scannedValue)) {
+		if e.isUnresponsive(ctx, template, scannedValue) {
 			skipEvent := &output.ResultEvent{
 				TemplateID:    template.ID,
 				TemplatePath:  template.Path,
@@ -201,8 +201,7 @@ func (e *Engine) executeTemplatesOnTarget(ctx context.Context, alltemplates []*t
 
 		// Check whether the target has already been marked as permanently
 		// unresponsive by HostErrorsCache before spawning another goroutine.
-		if e.executerOpts.HostErrorsCache != nil &&
-			e.executerOpts.HostErrorsCache.Check(e.executerOpts.ProtocolType.String(), contextargs.NewWithMetaInput(ctx, target)) {
+		if e.isUnresponsive(ctx, tpl, target) {
 			skipEvent := &output.ResultEvent{
 				TemplateID:    tpl.ID,
 				TemplatePath:  tpl.Path,
@@ -218,7 +217,7 @@ func (e *Engine) executeTemplatesOnTarget(ctx context.Context, alltemplates []*t
 			} else if e.executerOpts.Output != nil {
 				_ = e.executerOpts.Output.Write(skipEvent)
 			}
-			break
+			continue
 		}
 
 		// resize check point - nop if there are no changes
@@ -265,4 +264,20 @@ func (e *Engine) executeTemplateOnInput(ctx context.Context, template *templates
 		}
 		return template.Executer.Execute(scanCtx)
 	}
+}
+
+// isUnresponsive reports whether the template can be skipped because the host's
+// web port is dead. Only http errors reach the cache, so they say nothing about
+// the ports other protocols use.
+func (e *Engine) isUnresponsive(ctx context.Context, template *templates.Template, target *contextargs.MetaInput) bool {
+	if e.executerOpts.HostErrorsCache == nil || template.Type() != types.HTTPProtocol {
+		return false
+	}
+	input := contextargs.NewWithMetaInput(ctx, target)
+	if e.executerOpts.InputHelper != nil && target.Input != "" {
+		// a probed target is requested at the URL the probe found
+		input = input.Clone()
+		input.MetaInput.Input = e.executerOpts.InputHelper.Transform(target.Input, template.Type())
+	}
+	return e.executerOpts.HostErrorsCache.Check(template.Type().String(), input)
 }
