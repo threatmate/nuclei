@@ -183,7 +183,7 @@ func TestCacheMarkFailed(t *testing.T) {
 		{"http://example.com:80", 1},
 		{"example.com:80", 2},
 		// earlier if port is not provided then port was omitted
-		// but from now it will default to appropriate http scheme based port with 80 as default
+		// but from now it defaults to the scheme's port, and to 443 without a scheme
 		{"example.com:443", 1},
 	}
 
@@ -260,6 +260,37 @@ func TestCacheCheckConcurrent(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+// A dead port on a target given without a scheme (its requests go to https)
+// must not skip the same host given as http://, nor the reverse.
+func TestCacheKeepsSchemelessAndHTTPTargetsApart(t *testing.T) {
+	const bare, plain, secure = "192.0.2.10", "http://192.0.2.10", "https://192.0.2.10"
+
+	tests := []struct {
+		name    string
+		failed  string
+		skipped []string
+		kept    []string
+	}{
+		{name: "port 443 is closed", failed: bare, skipped: []string{bare, secure}, kept: []string{plain}},
+		{name: "port 80 is closed", failed: plain, skipped: []string{plain}, kept: []string{bare, secure}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cache := New(30, DefaultMaxHostsCount, nil)
+			err := errkit.New("connection refused").SetKind(errkit.ErrKindNetworkPermanent)
+			cache.MarkFailedOrRemove(protoType, newCtxArgs(tt.failed), err)
+
+			for _, target := range tt.skipped {
+				require.Truef(t, cache.Check(protoType, newCtxArgs(target)), "%s should be skipped", target)
+			}
+			for _, target := range tt.kept {
+				require.Falsef(t, cache.Check(protoType, newCtxArgs(target)), "%s should still be scanned", target)
+			}
+		})
+	}
 }
 
 func newCtxArgs(value string) *contextargs.Context {
