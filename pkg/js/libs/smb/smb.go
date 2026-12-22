@@ -119,7 +119,7 @@ func connectSMBInfoMode(ctx context.Context, executionId string, host string, po
 	defer func() {
 		_ = conn.Close()
 	}()
-	result, err = getSMBInfo(conn, true, true)
+	result, err = getSMBv1Info(conn)
 	if err != nil {
 		return result, nil
 	}
