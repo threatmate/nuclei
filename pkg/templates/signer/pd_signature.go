@@ -153,7 +153,9 @@ func (t *TemplateSigner) verifyProjectDiscovery(data []byte, tmpl SignableTempla
 
 	content := normalizeTemplateContentForSignature(bytes.TrimSpace(data[:idx]))
 
-	return isLegacyDigest(sha256.Sum256(content)), nil
+	sum := sha256.Sum256(content)
+
+	return isLegacyDigest(sum) || isReviewedTemplate(sum), nil
 }
 
 func isLegacyDigest(sum [sha256.Size]byte) bool {
